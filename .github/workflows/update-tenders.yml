@@ -1,0 +1,40 @@
+name: Update tender data
+
+# Collects the public Zilla Parishad tender list from tenders.wb.gov.in
+# twice a day (and whenever you press "Run workflow") and saves it in data/.
+# One run reads the list up to 3 times (about 30-40 minutes) because the portal
+# returns tenders published at the same minute in random order.
+on:
+  schedule:
+    - cron: "47 0,9 * * *"   # 00:47 and 09:47 UTC = 06:17 and 15:17 IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-tenders
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python collector/collect_wb_tenders.py --out data
+      - name: Save new data
+        run: |
+          git config user.name "tender-bot"
+          git config user.email "tender-bot@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "No change"; else git commit -m "Tender data $(date -u +'%Y-%m-%d %H:%M') UTC" && git push; fi
+      - name: Refresh the GitHub Pages site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages will refresh on its own"
