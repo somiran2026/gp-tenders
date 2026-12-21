@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests
-      - run: python collector/collect_wb_tenders.py --out data
+      - run: python collect_wb_tenders.py --out data
       - name: Save new data
         run: |
           git config user.name "tender-bot"
